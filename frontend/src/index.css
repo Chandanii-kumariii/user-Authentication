@@ -1,0 +1,279 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Georgia", "Segoe UI", sans-serif;
+  background: #f3e7d6;
+  color: #633b27;
+}
+
+.app-container {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 30px;
+  background:
+    radial-gradient(circle at top left, #fff8ef, transparent 45%),
+    linear-gradient(135deg, #f3e7d6, #e8d5c1);
+}
+
+/* Login Card */
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 42px;
+  background: rgba(255, 249, 241, 0.95);
+  border: 1px solid #e8d5c1;
+  border-radius: 18px;
+  box-shadow: 0 15px 45px rgba(99, 59, 39, 0.15);
+  text-align: center;
+}
+
+/* Logo */
+
+.logo {
+  width: 65px;
+  height: 65px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1e0cb;
+  color: #a6532e;
+  border-radius: 50%;
+  font-size: 30px;
+  font-weight: bold;
+}
+
+/* Heading */
+
+.auth-card h1 {
+  color: #633b27;
+  font-family: Georgia, serif;
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  color: #96765f;
+  font-size: 14px;
+  margin-bottom: 28px;
+}
+
+/* Tabs */
+
+.tabs {
+  display: flex;
+  padding: 5px;
+  margin-bottom: 23px;
+  background: #f1e6d9;
+  border-radius: 10px;
+}
+
+.tabs button {
+  width: 50%;
+  padding: 12px;
+  border: none;
+  background: transparent;
+  color: #96765f;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.tabs button.active {
+  background: #fffaf3;
+  color: #a6532e;
+  font-weight: bold;
+  box-shadow: 0 2px 8px rgba(99, 59, 39, 0.08);
+}
+
+/* Inputs */
+
+.auth-card input {
+  width: 100%;
+  padding: 15px;
+  margin-bottom: 17px;
+  border: 1px solid #e5d4c3;
+  border-radius: 9px;
+  background: #fffdf9;
+  color: #633b27;
+  font-size: 14px;
+  outline: none;
+  transition: 0.3s;
+}
+
+.auth-card input::placeholder {
+  color: #ad9a89;
+}
+
+.auth-card input:focus {
+  border-color: #b56b42;
+  box-shadow: 0 0 0 3px rgba(166, 83, 46, 0.12);
+}
+
+/* Buttons */
+
+.main-btn {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 30px;
+  background: linear-gradient(135deg, #b96b3e, #914421);
+  color: #fffaf3;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.main-btn:hover {
+  background: #793c22;
+  transform: translateY(-2px);
+  box-shadow: 0 7px 18px rgba(145, 68, 33, 0.2);
+}
+
+/* Messages */
+
+.message {
+  margin-top: 16px;
+  color: #a6532e;
+  font-size: 13px;
+}
+
+.footer-text {
+  margin-top: 25px;
+  color: #a48b76;
+  font-size: 12px;
+}
+
+/* Dashboard */
+
+.dashboard-card {
+  width: 100%;
+  max-width: 650px;
+  padding: 40px;
+  background: #fff9f1;
+  border: 1px solid #e8d5c1;
+  border-radius: 18px;
+  box-shadow: 0 15px 45px rgba(99, 59, 39, 0.15);
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 35px;
+}
+
+.welcome-label {
+  color: #a6532e;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.dashboard-header h1 {
+  color: #633b27;
+  font-size: 32px;
+  margin: 8px 0;
+}
+
+.dashboard-header p {
+  color: #96765f;
+}
+
+.avatar {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ead7bf;
+  color: #914421;
+  border-radius: 50%;
+  font-size: 25px;
+  font-weight: bold;
+}
+
+.profile-section h2 {
+  color: #633b27;
+  margin-bottom: 20px;
+}
+
+.info-box {
+  padding: 17px;
+  margin-bottom: 13px;
+  background: #fcf3e8;
+  border: 1px solid #ead9c7;
+  border-radius: 10px;
+}
+
+.info-box span {
+  display: block;
+  color: #a48b76;
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.info-box strong {
+  color: #633b27;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 20px 0;
+  color: #66845c;
+  font-size: 13px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  background: #789c69;
+  border-radius: 50%;
+}
+
+.dashboard-btn,
+.logout-btn {
+  width: 100%;
+  padding: 14px;
+  margin-top: 10px;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.dashboard-btn {
+  background: #a6532e;
+  color: white;
+  border: none;
+}
+
+.logout-btn {
+  background: #fff9f1;
+  color: #a6532e;
+  border: 1px solid #d8b99b;
+}
+
+.dashboard-btn:hover {
+  background: #793c22;
+}
+
+.logout-btn:hover {
+  background: #f3e7d6;
+}
+
+@media (max-width: 500px) {
+  .auth-card,
+  .dashboard-card {
+    padding: 25px 20px;
+  }
+}
