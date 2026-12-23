@@ -13,20 +13,42 @@ app.use(cors());
 app.use(express.json());
 
 // MongoDB Connection
+let lastDbError = null;
+
+function classifyDbError(err) {
+  const msg = String(err?.message || "").toLowerCase();
+  if (msg.includes("bad auth") || msg.includes("authentication failed")) {
+    return "Authentication failed (check username/password in MONGO_URI)";
+  }
+  if (msg.includes("enotfound") || msg.includes("querysrv")) {
+    return "DNS lookup failed (check cluster hostname in MONGO_URI)";
+  }
+  if (msg.includes("uri") && (msg.includes("invalid") || msg.includes("scheme") || msg.includes("malformed"))) {
+    return "Invalid MONGO_URI format (do not include 'MONGO_URI=' prefix or quotes)";
+  }
+  if (msg.includes("timed out") || msg.includes("whitelist") || msg.includes("selection")) {
+    return "Connection timed out (check Atlas Network Access allows 0.0.0.0/0)";
+  }
+  return err?.name || "Database connection failed";
+}
+
 async function connectDB() {
-  const mongoUri = process.env.MONGO_URI;
+  const mongoUri = process.env.MONGO_URI?.trim();
 
   if (!mongoUri) {
+    lastDbError = "MONGO_URI is not set";
     console.error("MONGO_URI is not set. Database routes will fail until configured.");
     return;
   }
 
   try {
     await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 5000
+      serverSelectionTimeoutMS: 8000
     });
+    lastDbError = null;
     console.log("MongoDB Connected");
   } catch (err) {
+    lastDbError = classifyDbError(err);
     console.error("MongoDB Connection Error:", err.message);
   }
 }
@@ -104,7 +126,8 @@ app.get("/api/health", (req, res) => {
   res.status(dbConnected ? 200 : 503).json({
     status: dbConnected ? "ok" : "degraded",
     db: dbConnected ? "connected" : "disconnected",
-    jwtConfigured: Boolean(process.env.JWT_SECRET)
+    jwtConfigured: Boolean(process.env.JWT_SECRET),
+    ...(dbConnected ? {} : { dbReason: lastDbError || "Not connected" })
   });
 });
 
