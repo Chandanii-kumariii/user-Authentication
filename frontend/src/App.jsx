@@ -1,9 +1,16 @@
 import { useState, useEffect } from "react";
 
-const API = (
-  import.meta.env.VITE_API_URL ||
-  "https://user-authentication-1-umet.onrender.com/api"
-).replace(/\/+$/, "");
+function normalizeApiUrl(rawUrl) {
+  const base = (
+    rawUrl || "https://user-authentication-1-umet.onrender.com/api"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+
+  return base.endsWith("/api") ? base : `${base}/api`;
+}
+
+const API = normalizeApiUrl(import.meta.env.VITE_API_URL);
 
 async function parseJsonSafe(response) {
   const text = await response.text();
@@ -11,6 +18,14 @@ async function parseJsonSafe(response) {
   try {
     return JSON.parse(text);
   } catch {
+    if (/^\s*<!doctype html|^\s*<html/i.test(text)) {
+      return {
+        message:
+          response.status === 404
+            ? "API endpoint not found. Check VITE_API_URL configuration."
+            : `Unexpected server error (${response.status}).`
+      };
+    }
     return { message: text };
   }
 }
