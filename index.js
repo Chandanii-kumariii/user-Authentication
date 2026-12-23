@@ -220,7 +220,9 @@ app.get("/api/admin", authenticateToken, (req, res) => {
     message: "Welcome Admin"
   });
 });
-
+app.get("/", (req, res) => {
+    res.send("User Authentication API is Running Successfully!");
+});
 // 5. SERVER
 app.listen(process.env.PORT || 5000, () => {
   console.log("Server running on port 5000");
