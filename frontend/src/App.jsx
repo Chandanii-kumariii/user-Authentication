@@ -1,8 +1,19 @@
-
 import { useState, useEffect } from "react";
-import "./App.css";
 
-const API = "https://user-authentication-1-umet.onrender.com/api";
+const API = (
+  import.meta.env.VITE_API_URL ||
+  "https://user-authentication-1-umet.onrender.com/api"
+).replace(/\/+$/, "");
+
+async function parseJsonSafe(response) {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text };
+  }
+}
 
 function App() {
   const [name, setName] = useState("");
@@ -20,30 +31,43 @@ function App() {
 
   // Register
   async function register() {
-    if (!name || !email || !password) {
+    if (!name.trim() || !email.trim() || !password) {
       setMessage("Please fill all fields");
+      return;
+    }
+
+    if (password.length < 8) {
+      setMessage("Password must be at least 8 characters");
       return;
     }
 
     try {
       setLoading(true);
+      setMessage("");
 
       const response = await fetch(`${API}/auth/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ name, email, password })
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password
+        })
       });
 
-      const data = await response.json();
-      setMessage(data.message || "Registration completed");
+      const data = await parseJsonSafe(response);
+      setMessage(
+        data.message ||
+          (response.ok ? "Registration completed" : "Registration failed")
+      );
 
       if (response.ok) {
         setIsLogin(true);
         setPassword("");
       }
-    } catch (error) {
+    } catch {
       setMessage("Unable to connect to server");
     } finally {
       setLoading(false);
@@ -52,23 +76,27 @@ function App() {
 
   // Login
   async function login() {
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setMessage("Please enter email and password");
       return;
     }
 
     try {
       setLoading(true);
+      setMessage("");
 
       const response = await fetch(`${API}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({
+          email: email.trim(),
+          password
+        })
       });
 
-      const data = await response.json();
+      const data = await parseJsonSafe(response);
 
       if (response.ok) {
         localStorage.setItem("token", data.token);
@@ -78,7 +106,7 @@ function App() {
       } else {
         setMessage(data.message || "Login failed");
       }
-    } catch (error) {
+    } catch {
       setMessage("Unable to connect to server");
     } finally {
       setLoading(false);
@@ -98,16 +126,18 @@ function App() {
         }
       });
 
-      const data = await response.json();
+      const data = await parseJsonSafe(response);
 
       if (response.ok) {
         setUser(data.user);
         setMessage("Dashboard loaded successfully");
-      } else {
+      } else if (response.status === 401 || response.status === 404) {
         logout();
         setMessage(data.message || "Session expired. Login again.");
+      } else {
+        setMessage(data.message || "Unable to load dashboard");
       }
-    } catch (error) {
+    } catch {
       setMessage("Unable to load dashboard");
     } finally {
       setLoading(false);
@@ -130,6 +160,15 @@ function App() {
     setMessage("Logged out successfully");
   }
 
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (isLogin) {
+      login();
+    } else {
+      register();
+    }
+  }
+
   return (
     <div className="app-container">
 
@@ -145,6 +184,7 @@ function App() {
 
           <div className="tabs">
             <button
+              type="button"
               className={isLogin ? "active" : ""}
               onClick={() => {
                 setIsLogin(true);
@@ -155,6 +195,7 @@ function App() {
             </button>
 
             <button
+              type="button"
               className={!isLogin ? "active" : ""}
               onClick={() => {
                 setIsLogin(false);
@@ -165,40 +206,42 @@ function App() {
             </button>
           </div>
 
-          {!isLogin && (
+          <form onSubmit={handleSubmit}>
+            {!isLogin && (
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
+
             <input
-              type="text"
-              placeholder="Full Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              type="email"
+              placeholder="Email Address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
-          )}
 
-          <input
-            type="email"
-            placeholder="Email Address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+            <input
+              type="password"
+              placeholder="Password (minimum 8 characters)"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
 
-          <input
-            type="password"
-            placeholder="Password (minimum 8 characters)"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          <button
-            className="main-btn"
-            onClick={isLogin ? login : register}
-            disabled={loading}
-          >
-            {loading
-              ? "Please wait..."
-              : isLogin
-              ? "Login to Account"
-              : "Create Account"}
-          </button>
+            <button
+              type="submit"
+              className="main-btn"
+              disabled={loading}
+            >
+              {loading
+                ? "Please wait..."
+                : isLogin
+                ? "Login to Account"
+                : "Create Account"}
+            </button>
+          </form>
 
           <p className="message">{message}</p>
 
@@ -246,6 +289,7 @@ function App() {
           </div>
 
           <button
+            type="button"
             className="dashboard-btn"
             onClick={() => loadDashboard()}
             disabled={loading}
@@ -254,6 +298,7 @@ function App() {
           </button>
 
           <button
+            type="button"
             className="logout-btn"
             onClick={logout}
           >

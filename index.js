@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -8,26 +7,49 @@ const jwt = require("jsonwebtoken");
 const cors = require("cors");
 
 const app = express();
+const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
 
 // MongoDB Connection
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB Connected"))
-  .catch((err) => console.log(err));
+async function connectDB() {
+  const mongoUri = process.env.MONGO_URI;
+
+  if (!mongoUri) {
+    console.error("MONGO_URI is not set. Database routes will fail until configured.");
+    return;
+  }
+
+  try {
+    await mongoose.connect(mongoUri, {
+      serverSelectionTimeoutMS: 5000
+    });
+    console.log("MongoDB Connected");
+  } catch (err) {
+    console.error("MongoDB Connection Error:", err.message);
+  }
+}
+
+connectDB();
+
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET is not set. Login and protected routes will fail until configured.");
+}
 
 // User Schema
 const userSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
   email: {
     type: String,
     required: true,
     unique: true,
-    lowercase: true
+    lowercase: true,
+    trim: true
   },
   password: {
     type: String,
@@ -36,6 +58,15 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const User = mongoose.model("User", userSchema);
+
+function ensureDatabaseConnected(req, res, next) {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      message: "Database not connected. Please configure MONGO_URI and try again."
+    });
+  }
+  next();
+}
 
 // JWT Authentication Middleware
 function authenticateToken(req, res, next) {
@@ -51,12 +82,14 @@ function authenticateToken(req, res, next) {
     });
   }
 
-  try {
-    req.user = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
+  if (!process.env.JWT_SECRET) {
+    return res.status(500).json({
+      message: "Server authentication is not configured"
+    });
+  }
 
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
     next();
   } catch (error) {
     return res.status(401).json({
@@ -65,11 +98,22 @@ function authenticateToken(req, res, next) {
   }
 }
 
-// 1. USER REGISTRATION
+// Health Check
+app.get("/api/health", (req, res) => {
+  const dbConnected = mongoose.connection.readyState === 1;
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? "ok" : "degraded",
+    db: dbConnected ? "connected" : "disconnected",
+    jwtConfigured: Boolean(process.env.JWT_SECRET)
+  });
+});
 
-app.post("/api/auth/register", async (req, res) => {
+// 1. USER REGISTRATION
+app.post("/api/auth/register", ensureDatabaseConnected, async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const email = typeof req.body?.email === "string" ? req.body.email.toLowerCase().trim() : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -83,9 +127,7 @@ app.post("/api/auth/register", async (req, res) => {
       });
     }
 
-    const existingUser = await User.findOne({
-      email: email.toLowerCase().trim()
-    });
+    const existingUser = await User.findOne({ email });
 
     if (existingUser) {
       return res.status(409).json({
@@ -97,7 +139,7 @@ app.post("/api/auth/register", async (req, res) => {
 
     const user = await User.create({
       name,
-      email: email.toLowerCase().trim(),
+      email,
       password: hashedPassword
     });
 
@@ -109,7 +151,6 @@ app.post("/api/auth/register", async (req, res) => {
         email: user.email
       }
     });
-
   } catch (error) {
     console.error("REGISTER ERROR:", error);
 
@@ -125,17 +166,26 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
-  
-
-
 // 2. USER LOGIN
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", ensureDatabaseConnected, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = typeof req.body?.email === "string" ? req.body.email.toLowerCase().trim() : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
-    const user = await User.findOne({
-      email: email.toLowerCase().trim()
-    });
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required"
+      });
+    }
+
+    if (!process.env.JWT_SECRET) {
+      console.error("LOGIN ERROR: JWT_SECRET is not set");
+      return res.status(500).json({
+        message: "Server authentication is not configured"
+      });
+    }
+
+    const user = await User.findOne({ email });
 
     if (!user) {
       return res.status(401).json({
@@ -144,10 +194,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     // Compare password with bcrypt hash
-    const isMatch = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
       return res.status(401).json({
@@ -167,7 +214,7 @@ app.post("/api/auth/login", async (req, res) => {
       }
     );
 
-    res.json({
+    return res.json({
       message: "Login successful",
       token,
       user: {
@@ -176,20 +223,18 @@ app.post("/api/auth/login", async (req, res) => {
         email: user.email
       }
     });
-
   } catch (error) {
-    res.status(500).json({
+    console.error("LOGIN ERROR:", error);
+    return res.status(500).json({
       message: "Server error"
     });
   }
 });
 
 // 3. PROTECTED DASHBOARD
-app.get("/api/dashboard", authenticateToken, async (req, res) => {
+app.get("/api/dashboard", ensureDatabaseConnected, authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(
-      req.user.userId
-    ).select("-password");
+    const user = await User.findById(req.user.userId).select("-password");
 
     if (!user) {
       return res.status(404).json({
@@ -197,7 +242,7 @@ app.get("/api/dashboard", authenticateToken, async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       message: "Dashboard data",
       user: {
         id: user._id,
@@ -205,9 +250,9 @@ app.get("/api/dashboard", authenticateToken, async (req, res) => {
         email: user.email
       }
     });
-
   } catch (error) {
-    res.status(500).json({
+    console.error("DASHBOARD ERROR:", error);
+    return res.status(500).json({
       message: "Server error"
     });
   }
@@ -221,14 +266,16 @@ app.get("/api/admin", authenticateToken, (req, res) => {
     });
   }
 
-  res.json({
+  return res.json({
     message: "Welcome Admin"
   });
 });
+
 app.get("/", (req, res) => {
-    res.send("User Authentication API is Running Successfully!");
+  res.send("User Authentication API is Running Successfully!");
 });
+
 // 5. SERVER
-app.listen(process.env.PORT || 5000, () => {
-  console.log("Server running on port 5000");
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
