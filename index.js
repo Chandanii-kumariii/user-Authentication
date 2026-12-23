@@ -14,6 +14,8 @@ app.use(express.json());
 
 // MongoDB Connection
 let lastDbError = null;
+let isConnectingDb = false;
+let dbRetryTimer = null;
 
 function classifyDbError(err) {
   const msg = String(err?.message || "").toLowerCase();
@@ -26,13 +28,40 @@ function classifyDbError(err) {
   if (msg.includes("uri") && (msg.includes("invalid") || msg.includes("scheme") || msg.includes("malformed"))) {
     return "Invalid MONGO_URI format (do not include 'MONGO_URI=' prefix or quotes)";
   }
+  if (msg.includes("ssl") || msg.includes("tls") || msg.includes("certificate")) {
+    return "TLS/SSL error connecting to MongoDB (check Atlas Network Access allows 0.0.0.0/0)";
+  }
   if (msg.includes("timed out") || msg.includes("whitelist") || msg.includes("selection")) {
     return "Connection timed out (check Atlas Network Access allows 0.0.0.0/0)";
   }
   return err?.name || "Database connection failed";
 }
 
+function scheduleDbRetry() {
+  if (dbRetryTimer) return;
+  dbRetryTimer = setTimeout(() => {
+    dbRetryTimer = null;
+    if (mongoose.connection.readyState !== 1) {
+      connectDB();
+    }
+  }, 15000);
+}
+
+mongoose.connection.on("connected", () => {
+  lastDbError = null;
+  if (dbRetryTimer) {
+    clearTimeout(dbRetryTimer);
+    dbRetryTimer = null;
+  }
+});
+
+mongoose.connection.on("disconnected", () => {
+  scheduleDbRetry();
+});
+
 async function connectDB() {
+  if (isConnectingDb || mongoose.connection.readyState === 1) return;
+
   const mongoUri = process.env.MONGO_URI?.trim();
 
   if (!mongoUri) {
@@ -41,6 +70,7 @@ async function connectDB() {
     return;
   }
 
+  isConnectingDb = true;
   try {
     await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 8000
@@ -50,6 +80,9 @@ async function connectDB() {
   } catch (err) {
     lastDbError = classifyDbError(err);
     console.error("MongoDB Connection Error:", err.message);
+    scheduleDbRetry();
+  } finally {
+    isConnectingDb = false;
   }
 }
 
