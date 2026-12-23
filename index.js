@@ -66,6 +66,7 @@ function authenticateToken(req, res, next) {
 }
 
 // 1. USER REGISTRATION
+
 app.post("/api/auth/register", async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -92,7 +93,6 @@ app.post("/api/auth/register", async (req, res) => {
       });
     }
 
-    // Hash password using bcrypt
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await User.create({
@@ -101,7 +101,7 @@ app.post("/api/auth/register", async (req, res) => {
       password: hashedPassword
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Registration successful",
       user: {
         id: user._id,
@@ -110,8 +110,7 @@ app.post("/api/auth/register", async (req, res) => {
       }
     });
 
-  } 
-   catch (error) {
+  } catch (error) {
     console.error("REGISTER ERROR:", error);
 
     if (error.code === 11000) {
@@ -120,9 +119,12 @@ app.post("/api/auth/register", async (req, res) => {
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error"
     });
+  }
+});
+
   
 
 
