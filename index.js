@@ -8,13 +8,14 @@ const cors = require("cors");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const IS_VERCEL = Boolean(process.env.VERCEL);
 
 app.use(cors());
 app.use(express.json());
 
 // MongoDB Connection
 let lastDbError = null;
-let isConnectingDb = false;
+let connectionPromise = null;
 let dbRetryTimer = null;
 
 function classifyDbError(err) {
@@ -38,7 +39,7 @@ function classifyDbError(err) {
 }
 
 function scheduleDbRetry() {
-  if (dbRetryTimer) return;
+  if (IS_VERCEL || dbRetryTimer) return;
   dbRetryTimer = setTimeout(() => {
     dbRetryTimer = null;
     if (mongoose.connection.readyState !== 1) {
@@ -60,33 +61,42 @@ mongoose.connection.on("disconnected", () => {
 });
 
 async function connectDB() {
-  if (isConnectingDb || mongoose.connection.readyState === 1) return;
+  if (mongoose.connection.readyState === 1) return true;
+  if (connectionPromise) return connectionPromise;
 
   const mongoUri = process.env.MONGO_URI?.trim();
 
   if (!mongoUri) {
     lastDbError = "MONGO_URI is not set";
     console.error("MONGO_URI is not set. Database routes will fail until configured.");
-    return;
+    return false;
   }
 
-  isConnectingDb = true;
-  try {
-    await mongoose.connect(mongoUri, {
+  connectionPromise = mongoose
+    .connect(mongoUri, {
       serverSelectionTimeoutMS: 8000
+    })
+    .then(() => {
+      lastDbError = null;
+      console.log("MongoDB Connected");
+      return true;
+    })
+    .catch((err) => {
+      lastDbError = classifyDbError(err);
+      console.error("MongoDB Connection Error:", err.message);
+      scheduleDbRetry();
+      return false;
+    })
+    .finally(() => {
+      connectionPromise = null;
     });
-    lastDbError = null;
-    console.log("MongoDB Connected");
-  } catch (err) {
-    lastDbError = classifyDbError(err);
-    console.error("MongoDB Connection Error:", err.message);
-    scheduleDbRetry();
-  } finally {
-    isConnectingDb = false;
-  }
+
+  return connectionPromise;
 }
 
-connectDB();
+if (!IS_VERCEL) {
+  connectDB();
+}
 
 if (!process.env.JWT_SECRET) {
   console.error("JWT_SECRET is not set. Login and protected routes will fail until configured.");
@@ -112,13 +122,16 @@ const userSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-const User = mongoose.model("User", userSchema);
+const User = mongoose.models.User || mongoose.model("User", userSchema);
 
-function ensureDatabaseConnected(req, res, next) {
+async function ensureDatabaseConnected(req, res, next) {
   if (mongoose.connection.readyState !== 1) {
-    return res.status(503).json({
-      message: "Database not connected. Please configure MONGO_URI and try again."
-    });
+    const connected = await connectDB();
+    if (!connected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        message: "Database not connected. Please configure MONGO_URI and try again."
+      });
+    }
   }
   next();
 }
@@ -154,7 +167,10 @@ function authenticateToken(req, res, next) {
 }
 
 // Health Check
-app.get("/api/health", (req, res) => {
+app.get("/api/health", async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
   const dbConnected = mongoose.connection.readyState === 1;
   res.status(dbConnected ? 200 : 503).json({
     status: dbConnected ? "ok" : "degraded",
@@ -332,6 +348,10 @@ app.get("/", (req, res) => {
 });
 
 // 5. SERVER
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+if (!IS_VERCEL && require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;

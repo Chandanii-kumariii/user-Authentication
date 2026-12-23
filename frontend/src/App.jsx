@@ -1,12 +1,7 @@
 import { useState, useEffect } from "react";
 
 function normalizeApiUrl(rawUrl) {
-  const base = (
-    rawUrl || "https://user-authentication-1-umet.onrender.com/api"
-  )
-    .trim()
-    .replace(/\/+$/, "");
-
+  const base = (rawUrl || "/api").trim().replace(/\/+$/, "");
   return base.endsWith("/api") ? base : `${base}/api`;
 }
 
