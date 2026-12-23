@@ -1,8 +1,8 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 
-const API = "http://localhost:5000/api";
+const API = "https://user-authentication-1-umet.onrender.com/api";
 
 function App() {
   const [name, setName] = useState("");
@@ -16,53 +16,85 @@ function App() {
 
   const [user, setUser] = useState(null);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
+  // Register
   async function register() {
+    if (!name || !email || !password) {
+      setMessage("Please fill all fields");
+      return;
+    }
+
     try {
+      setLoading(true);
+
       const response = await fetch(`${API}/auth/register`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({ name, email, password })
       });
 
       const data = await response.json();
-      setMessage(data.message);
+      setMessage(data.message || "Registration completed");
 
       if (response.ok) {
         setIsLogin(true);
         setPassword("");
       }
-    } catch {
+    } catch (error) {
       setMessage("Unable to connect to server");
+    } finally {
+      setLoading(false);
     }
   }
 
+  // Login
   async function login() {
+    if (!email || !password) {
+      setMessage("Please enter email and password");
+      return;
+    }
+
     try {
+      setLoading(true);
+
       const response = await fetch(`${API}/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({ email, password })
       });
 
       const data = await response.json();
-      setMessage(data.message);
 
       if (response.ok) {
         localStorage.setItem("token", data.token);
         setToken(data.token);
         setUser(data.user);
+        setMessage("Login successful!");
+      } else {
+        setMessage(data.message || "Login failed");
       }
-    } catch {
+    } catch (error) {
       setMessage("Unable to connect to server");
+    } finally {
+      setLoading(false);
     }
   }
 
-  async function loadDashboard() {
+  // Dashboard
+  async function loadDashboard(currentToken = token) {
+    if (!currentToken) return;
+
     try {
+      setLoading(true);
+
       const response = await fetch(`${API}/dashboard`, {
         headers: {
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${currentToken}`
         }
       });
 
@@ -73,17 +105,28 @@ function App() {
         setMessage("Dashboard loaded successfully");
       } else {
         logout();
-        setMessage(data.message);
+        setMessage(data.message || "Session expired. Login again.");
       }
-    } catch {
+    } catch (error) {
       setMessage("Unable to load dashboard");
+    } finally {
+      setLoading(false);
     }
   }
 
+  // Load dashboard after login or page refresh
+  useEffect(() => {
+    if (token) {
+      loadDashboard(token);
+    }
+  }, []);
+
+  // Logout
   function logout() {
     localStorage.removeItem("token");
     setToken("");
     setUser(null);
+    setPassword("");
     setMessage("Logged out successfully");
   }
 
@@ -140,7 +183,7 @@ function App() {
 
           <input
             type="password"
-            placeholder="Password"
+            placeholder="Password (minimum 8 characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -148,8 +191,13 @@ function App() {
           <button
             className="main-btn"
             onClick={isLogin ? login : register}
+            disabled={loading}
           >
-            {isLogin ? "Login to Account" : "Create Account"}
+            {loading
+              ? "Please wait..."
+              : isLogin
+              ? "Login to Account"
+              : "Create Account"}
           </button>
 
           <p className="message">{message}</p>
@@ -164,8 +212,12 @@ function App() {
 
           <div className="dashboard-header">
             <div>
-              <span className="welcome-label">WELCOME BACK</span>
+              <span className="welcome-label">
+                WELCOME BACK
+              </span>
+
               <h1>Dashboard</h1>
+
               <p>Manage your account information.</p>
             </div>
 
@@ -195,12 +247,16 @@ function App() {
 
           <button
             className="dashboard-btn"
-            onClick={loadDashboard}
+            onClick={() => loadDashboard()}
+            disabled={loading}
           >
-            Refresh Dashboard
+            {loading ? "Loading..." : "Refresh Dashboard"}
           </button>
 
-          <button className="logout-btn" onClick={logout}>
+          <button
+            className="logout-btn"
+            onClick={logout}
+          >
             Logout
           </button>
 

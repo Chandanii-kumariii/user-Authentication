@@ -110,7 +110,10 @@ app.post("/api/auth/register", async (req, res) => {
       }
     });
 
-  } catch (error) {
+  } 
+   catch (error) {
+    console.error("REGISTER ERROR:", error);
+
     if (error.code === 11000) {
       return res.status(409).json({
         message: "Email already registered"
@@ -120,8 +123,8 @@ app.post("/api/auth/register", async (req, res) => {
     res.status(500).json({
       message: "Server error"
     });
-  }
-});
+  
+
 
 // 2. USER LOGIN
 app.post("/api/auth/login", async (req, res) => {
